@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Slingshot Hook - Cosmic Momentum Climber</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030308;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #ffffff;
+      touch-action: none;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    /* UI Overlays */
+    .ui-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: env(safe-area-inset-top, 16px) env(safe-area-inset-right, 16px) env(safe-area-inset-bottom, 16px) env(safe-area-inset-left, 16px);
+    }
+    .interactive {
+      pointer-events: auto;
+    }
+    /* HUD */
+    #hud {
+      display: none;
+      width: 100%;
+      padding: 12px 16px;
+    }
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+    }
+    .hud-card {
+      background: rgba(10, 15, 30, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    .biome-badge {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+      color: #fff;
+      box-shadow: 0 0 10px rgba(0, 210, 255, 0.4);
+    }
+    .hud-val {
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      opacity: 0.7;
+      font-weight: 700;
+    }
+    .boost-bar-container {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .boost-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff007f, #00f2fe);
+      transition: width 0.1s linear;
+      box-shadow: 0 0 12px #00f2fe;
+    }
+    .pause-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: white;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    .pause-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Screens / Modals */
+    .screen-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(3, 3, 8, 0.82);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .screen-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .game-title {
+      font-size: 38px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      text-align: center;
+      background: linear-gradient(135deg, #00f2fe, #4facfe, #ff007f);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 4px;
+      text-shadow: 0 0 30px rgba(0, 242, 254, 0.5);
+    }
+    .game-subtitle {
+      font-size: 13px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+      margin-bottom: 32px;
+      font-weight: 700;
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      max-width: 280px;
+      padding: 16px 24px;
+      border-radius: 16px;
+      border: none;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .btn:active {
+      transform: scale(0.96);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+      color: #030308;
+      box-shadow: 0 0 25px rgba(0, 242, 254, 0.4);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .btn-accent {
+      background: linear-gradient(135deg, #ff007f 0%, #7928ca 100%);
+      color: #ffffff;
+      box-shadow: 0 0 25px rgba(255, 0, 127, 0.4);
+    }
+
+    /* Shop UI */
+    .shop-container {
+      width: 100%;
+      max-width: 380px;
+      max-height: 75vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .shop-card {
+      background: rgba(20, 25, 45, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .shop-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .shop-name {
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .shop-desc {
+      font-size: 11px;
+      color: rgba(255,255,255,0.6);
+    }
+    .shop-level {
+      display: flex;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .level-dot {
+      width: 14px;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.2);
+    }
+    .level-dot.active {
+      background: #00f2fe;
+      box-shadow: 0 0 6px #00f2fe;
+    }
+    .shop-buy-btn {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #ff007f, #7928ca);
+      color: white;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .shop-buy-btn:disabled {
+      background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.3);
+      cursor: not-allowed;
+    }
+
+    /* Skins Grid */
+    .skins-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+      width: 100%;
+    }
+    .skin-item {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .skin-item.active {
+      border-color: #00f2fe;
+      box-shadow: 0 0 12px rgba(0,242,254,0.4);
+      background: rgba(0,242,254,0.1);
+    }
+    .skin-preview {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+
+    /* Stats Box */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+      max-width: 300px;
+      margin-bottom: 24px;
+    }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-num {
+      font-size: 22px;
+      font-weight: 900;
+      color: #00f2fe;
+    }
+    .stat-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 2px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div class="ui-layer">
+    <div id="hud" class="interactive">
+      <div class="hud-top">
+        <div class="hud-card">
+          <div>
+            <div class="hud-label">Distance</div>
+            <div class="hud-val" id="hudDistance">0m</div>
+          </div>
+        </div>
+
+        <div class="biome-badge" id="hudBiome">NEBULA GATEWAY</div>
+
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <div class="hud-card">
+            <span style="font-size: 14px;">⭐</span>
+            <div class="hud-val" id="hudStardust">0</div>
+          </div>
+          <div class="hud-card" id="hudShieldCard" style="display: none;">
+            <span style="font-size: 14px;">🛡️</span>
+            <div class="hud-val" id="hudShields">0</div>
+          </div>
+          <button class="pause-btn" id="btnPause">⏸</button>
+        </div>
+      </div>
+      <div class="boost-bar-container">
+        <div class="boost-bar-fill" id="boostFill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN MENU OVERLAY -->
+  <div class="screen-overlay active" id="menuScreen">
+    <div class="game-title">Slingshot Hook</div>
+    <div class="game-subtitle">Cosmic Momentum Climber</div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-num" id="menuBestScore">0m</div>
+        <div class="stat-lbl">Best Distance</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="menuStardust">⭐ 0</div>
+        <div class="stat-lbl">Total Stardust</div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btnPlay">LAUNCH FLIGHT</button>
+    <button class="btn btn-secondary" id="btnShop">NEON LABS SHOP</button>
+  </div>
+
+  <!-- SHOP OVERLAY -->
+  <div class="screen-overlay" id="shopScreen">
+    <div class="game-title" style="font-size: 28px;">Neon Labs</div>
+    <div class="game-subtitle" id="shopStardustBal">Balance: ⭐ 0</div>
+
+    <div class="shop-container">
+      <!-- Upgrades -->
+      <div id="upgradesList"></div>
+
+      <div style="margin-top: 16px; margin-bottom: 8px; font-weight: 800; font-size: 14px; letter-spacing: 1px; text-transform: uppercase;">
+        Hero Skins & Trails
+      </div>
+      <div class="skins-grid" id="skinsList"></div>
+    </div>
+
+    <button class="btn btn-secondary" id="btnShopBack" style="margin-top: 16px;">BACK TO MENU</button>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div class="screen-overlay" id="pauseScreen">
+    <div class="game-title" style="font-size: 32px;">PAUSED</div>
+    <div class="game-subtitle">Mission On Hold</div>
+
+    <button class="btn btn-primary" id="btnResume">RESUME FLIGHT</button>
+    <button class="btn btn-secondary" id="btnRestart">RESTART RUN</button>
+    <button class="btn btn-secondary" id="btnQuit">MAIN MENU</button>
+  </div>
+
+  <!-- GAME OVER OVERLAY -->
+  <div class="screen-overlay" id="gameOverScreen">
+    <div class="game-title" style="font-size: 32px; color: #ff007f;">RUN TERMINATED</div>
+    <div class="game-subtitle" id="gameOverReason">Fell into the Cosmic Void</div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-num" id="goDistance">0m</div>
+        <div class="stat-lbl">Distance Reached</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="goStardust">⭐ 0</div>
+        <div class="stat-lbl">Gems Harvested</div>
+      </div>
+    </div>
+
+    <button class="btn btn-accent" id="btnRetry">TRY AGAIN</button>
+    <button class="btn btn-secondary" id="btnGoShop">UPGRADE STATION</button>
+    <button class="btn btn-secondary" id="btnGoMenu">MAIN MENU</button>
+  </div>
+
+  <script>
+    /* ========================================================================
+       1. GAME STATE & SAVED PROGRESSION (LOCALSTORAGE)
+       ======================================================================== */
+    const STORAGE_KEY = 'slingshot_hook_save_v1';
+    
+    let saveData = {
+      stardust: 0,
+      bestScore: 0,
+      upgrades: {
+        hookRange: 0,   // Max 5
+        elasticity: 0,  // Max 5
+        magnet: 0,      // Max 5
+        shield: 0       // Max 3
+      },
+      activeSkin: 'solar',
+      unlockedSkins: ['solar']
+    };
+
+    function loadGameData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          saveData = { ...saveData, ...parsed };
+        }
+      } catch(e) { console.warn('LocalStorage error:', e); }
+    }
+
+    function saveGameData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+      } catch(e) { console.warn('LocalStorage save failed:', e); }
+    }
+    loadGameData();
+
+    /* ========================================================================
+       2. AUDIO SYNTHESIZER (WEB AUDIO API - ZERO EXTERNAL ASSETS)
+       ======================================================================== */
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.ambientOsc1 = null;
+        this.ambientOsc2 = null;
+        this.ambientFilter = null;
+        this.isMuted = false;
+        this.whooshNode = null;
+        this.whooshGain = null;
+        this.whooshFilter = null;
+      }
+
+      init() {
+        if (this.ctx) return;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioContext();
+        
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0.4;
+        this.masterGain.connect(this.ctx.destination);
+
+        this.initAmbientDrone();
+        this.initWhooshSynth();
+      }
+
+      resume() {
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      initAmbientDrone() {
+        if (!this.ctx) return;
+        // Deep cosmic bass drone
+        this.ambientOsc1 = this.ctx.createOscillator();
+        this.ambientOsc2 = this.ctx.createOscillator();
+        this.ambientFilter = this.ctx.createBiquadFilter();
+        const droneGain = this.ctx.createGain();
+
+        this.ambientOsc1.type = 'sine';
+        this.ambientOsc1.frequency.value = 55; // A1
+        this.ambientOsc2.type = 'sawtooth';
+        this.ambientOsc2.frequency.value = 55.4; // Detuned
+
+        this.ambientFilter.type = 'lowpass';
+        this.ambientFilter.frequency.value = 180;
+
+        droneGain.gain.value = 0.15;
+
+        this.ambientOsc1.connect(this.ambientFilter);
+        this.ambientOsc2.connect(this.ambientFilter);
+        this.ambientFilter.connect(droneGain);
+        droneGain.connect(this.masterGain);
+
+        this.ambientOsc1.start();
+        this.ambientOsc2.start();
+
+        // Slow LFO cutoff sweep
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        lfo.frequency.value = 0.15; // Slow modulation
+        lfoGain.gain.value = 100;
+        lfo.connect(lfoGain);
+        lfoGain.connect(this.ambientFilter.frequency);
+        lfo.start();
+      }
+
+      initWhooshSynth() {
+        if (!this.ctx) return;
+        const bufferSize = this.ctx.sampleRate * 2;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          output[i] = Math.random() * 2 - 1;
+        }
+
+        this.whooshNode = this.ctx.createBufferSource();
+        this.whooshNode.buffer = noiseBuffer;
+        this.whooshNode.loop = true;
+
+        this.whooshFilter = this.ctx.createBiquadFilter();
+        this.whooshFilter.type = 'bandpass';
+        this.whooshFilter.frequency.value = 400;
+        this.whooshFilter.Q.value = 3.0;
+
+        this.whooshGain = this.ctx.createGain();
+        this.whooshGain.gain.value = 0;
+
+        this.whooshNode.connect(this.whooshFilter);
+        this.whooshFilter.connect(this.whooshGain);
+        this.whooshGain.connect(this.masterGain);
+
+        this.whooshNode.start();
+      }
+
+      updateWhoosh(speedRatio) {
+        if (!this.whooshGain || !this.ctx) return;
+        const targetGain = Math.min(0.35, speedRatio * 0.35);
+        const targetFreq = 300 + speedRatio * 1800;
+        this.whooshGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.05);
+        this.whooshFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.05);
+      }
+
+      playLatch() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1200, this.ctx.currentTime + 0.04);
+        osc.frequency.exponentialRampToValueAtTime(600, this.ctx.currentTime + 0.08);
+
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.09);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.1);
+      }
+
+      playRelease() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(300, this.ctx.currentTime + 0.12);
+
+        gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.13);
+      }
+
+      playPickup() {
+        if (!this.ctx) return;
+        const notes = [659.25, 830.61, 987.77, 1318.51]; // E Major chord
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const startTime = this.ctx.currentTime + idx * 0.03;
+          gain.gain.setValueAtTime(0.15, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.15);
+
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(startTime);
+          osc.stop(startTime + 0.16);
+        });
+      }
+
+      playBoost() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.25);
+
+        gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.26);
+      }
+
+      playWarning() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(900, this.ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.09);
+      }
+
+      playExplosion() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(120, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(20, this.ctx.currentTime + 0.4);
+
+        gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.4);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.42);
+      }
+
+      playShieldPop() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1500, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(300, this.ctx.currentTime + 0.2);
+
+        gain.gain.setValueAtTime(0.35, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.22);
+      }
+    }
+
+    const audio = new AudioEngine();
+
+    /* ========================================================================
+       3. GAME CONSTANTS & CONFIGURATION
+       ======================================================================== */
+    const SKINS = {
+      solar: { name: 'Solar Gold', color: '#ffcc00', glow: '#ff9900', price: 0 },
+      plasma: { name: 'Cyan Plasma', color: '#00f2fe', glow: '#4facfe', price: 250 },
+      purple: { name: 'Void Purple', color: '#b5179e', glow: '#7209b7', price: 500 },
+      pulse: { name: 'Neon Pulse', color: '#39ff14', glow: '#00ff66', price: 1000 },
+      rainbow: { name: 'Supernova', color: '#ffffff', glow: '#ff007f', price: 2500 }
+    };
+
+    const UPGRADE_CONFIG = {
+      hookRange: {
+        name: 'Hook Range',
+        desc: 'Increases auto-targeting node lock radius.',
+        max: 5,
+        costs: [100, 250, 500, 1000, 2000],
+        getVal: (lvl) => 170 + lvl * 30
+      },
+      elasticity: {
+        name: 'Tether Elasticity',
+        desc: 'Boosts slingshot catapult release momentum.',
+        max: 5,
+        costs: [100, 250, 500, 1000, 2000],
+        getVal: (lvl) => 1.0 + lvl * 0.22
+      },
+      magnet: {
+        name: 'Stardust Magnet',
+        desc: 'Pulls nearby cosmic gems automatically.',
+        max: 5,
+        costs: [75, 200, 450, 900, 1800],
+        getVal: (lvl) => 60 + lvl * 40
+      },
+      shield: {
+        name: 'Energy Shield',
+        desc: 'Absorbs hazard collisions with asteroids & lasers.',
+        max: 3,
+        costs: [150, 400, 900],
+        getVal: (lvl) => lvl
+      }
+    };
+
+    const BIOMES = [
+      { min: 0, max: 500, name: 'Nebula Gateway', bg: '#030308', glow: '#00f2fe', badgeGradient: 'linear-gradient(135deg, #00d2ff, #3a7bd5)' },
+      { min: 501, max: 1200, name: 'Asteroid Belt', bg: '#080503', glow: '#ff9f43', badgeGradient: 'linear-gradient(135deg, #ff9f43, #ff5252)' },
+      { min: 1201, max: 2200, name: 'Pulsar Core', bg: '#090308', glow: '#ff007f', badgeGradient: 'linear-gradient(135deg, #ff007f, #7928ca)' },
+      { min: 2201, max: 3500, name: 'Black Hole Cluster', bg: '#04020a', glow: '#9d4edd', badgeGradient: 'linear-gradient(135deg, #9d4edd, #3a0ca3)' },
+      { min: 3501, max: Infinity, name: 'Singularity Realm', bg: '#020908', glow: '#00ffcc', badgeGradient: 'linear-gradient(135deg, #00ffcc, #ff007f)' }
+    ];
+
+    /* ========================================================================
+       4. GAME ENGINE & CANVAS SETUP
+       ======================================================================== */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.scale(dpr, dpr);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Game Control Variables
+    let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+    let cameraY = 0;
+    let maxAltitude = 0;
+    let currentDistance = 0;
+    let runStardustCollected = 0;
+    let shakeAmount = 0;
+    let timeScale = 1.0;
+    let lastTapTime = 0;
+
+    // Entities
+    let player = null;
+    let nodes = [];
+    let particles = [];
+    let stardustGems = [];
+    let hazards = [];
+    let starfield = [];
+
+    /* ========================================================================
+       5. STARFIELD PARALLAX SYSTEM
+       ======================================================================== */
+    function initStarfield() {
+      starfield = [];
+      for (let i = 0; i < 120; i++) {
+        starfield.push({
+          x: Math.random() * width,
+          y: Math.random() * height * 3 - height,
+          size: Math.random() * 2 + 0.5,
+          layer: Math.random() * 0.7 + 0.3, // Speed layer
+          alpha: Math.random() * 0.8 + 0.2
+        });
+      }
+    }
+    initStarfield();
+
+    function renderStarfield(cameraY, currentBiome) {
+      ctx.save();
+      for (let star of starfield) {
+        let renderY = (star.y - cameraY * star.layer) % (height * 1.5);
+        if (renderY < 0) renderY += height * 1.5;
+        
+        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+        ctx.beginPath();
+        ctx.arc(star.x, renderY, star.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* ========================================================================
+       6. HERO PLAYER CLASS
+       ======================================================================== */
+    class Player {
+      constructor() {
+        this.x = width / 2;
+        this.y = height * 0.7;
+        this.vx = 0;
+        this.vy = -350; // Initial upward velocity
+        this.radius = 12;
+        
+        // Rope state
+        this.hookedNode = null;
+        this.ropeLength = 0;
+        this.ropeAngle = 0;
+        this.angularVel = 0;
+
+        // Boost & Shield
+        this.boostMeter = 100;
+        this.shields = UPGRADE_CONFIG.shield.getVal(saveData.upgrades.shield);
+
+        // Visuals
+        this.trail = [];
+        this.ropeVibration = 0;
+      }
+
+      update(dt) {
+        // Boost Regeneration
+        if (this.boostMeter < 100) {
+          this.boostMeter = Math.min(100, this.boostMeter + dt * 25);
+        }
+
+        if (this.hookedNode) {
+          // ================= PENDULUM / SPRING PHYSICS =================
+          const nx = this.hookedNode.x;
+          const ny = this.hookedNode.y;
+
+          // Distance vector from node to player
+          let dx = this.x - nx;
+          let dy = this.y - ny;
+          let dist = Math.hypot(dx, dy);
+
+          // Current angle relative to node (0 = right, Math.PI/2 = down)
+          this.ropeAngle = Math.atan2(dy, dx);
+
+          // Pendulum gravity influence
+          const gravity = 650;
+          const tangentialAccel = -(gravity / this.ropeLength) * Math.cos(this.ropeAngle);
+          this.angularVel += tangentialAccel * dt;
+          this.angularVel *= 0.998; // Subtle damping
+
+          // Update angle
+          this.ropeAngle += this.angularVel * dt;
+
+          // Spring force towards rope length
+          const elasticityLvl = saveData.upgrades.elasticity;
+          const kSpring = 120 + elasticityLvl * 25;
+          const stretch = dist - this.ropeLength;
+
+          // Target position on arc
+          const targetX = nx + Math.cos(this.ropeAngle) * this.ropeLength;
+          const targetY = ny + Math.sin(this.ropeAngle) * this.ropeLength;
+
+          // Smooth spring position constraint
+          this.x += (targetX - this.x) * 0.45;
+          this.y += (targetY - this.y) * 0.45;
+
+          // Tangent velocity derivation
+          const tangSpeed = this.angularVel * this.ropeLength;
+          this.vx = -tangSpeed * Math.sin(this.ropeAngle);
+          this.vy = tangSpeed * Math.cos(this.ropeAngle);
+
+          // Rope vibration based on tension
+          this.ropeVibration = Math.min(12, Math.abs(stretch) * 0.5 + Math.abs(this.angularVel) * 1.5);
+
+        } else {
+          // ================= FREE FLIGHT PHYSICS =================
+          const gravity = 550;
+          this.vy += gravity * dt;
+          this.vx *= 0.997; // Air resistance
+
+          this.x += this.vx * dt;
+          this.y += this.vy * dt;
+
+          // Screen edge bounces
+          if (this.x < this.radius) {
+            this.x = this.radius;
+            this.vx = Math.abs(this.vx) * 0.7;
+          } else if (this.x > width - this.radius) {
+            this.x = width - this.radius;
+            this.vx = -Math.abs(this.vx) * 0.7;
+          }
+        }
+
+        // Particle Trail update
+        this.trail.push({ x: this.x, y: this.y, alpha: 1.0 });
+        if (this.trail.length > 18) this.trail.shift();
+        this.trail.forEach(t => t.alpha -= dt * 2.2);
+
+        // Update Whoosh Sound with speed
+        const currentSpeed = Math.hypot(this.vx, this.vy);
+        audio.updateWhoosh(currentSpeed / 1200);
+      }
+
+      attachTo(node) {
+        this.hookedNode = node;
+        const dx = this.x - node.x;
+        const dy = this.y - node.y;
+        this.ropeLength = Math.max(40, Math.hypot(dx, dy));
+        this.ropeAngle = Math.atan2(dy, dx);
+
+        // Convert linear speed into angular velocity
+        const speed = Math.hypot(this.vx, this.vy);
+        const cross = dx * this.vy - dy * this.vx;
+        const direction = cross >= 0 ? 1 : -1;
+        this.angularVel = direction * (speed / this.ropeLength);
+
+        audio.playLatch();
+        createBurst(this.x, this.y, SKINS[saveData.activeSkin].color, 14);
+      }
+
+      detach() {
+        if (!this.hookedNode) return;
+
+        // Tangent fling launch bonus derived from elasticity upgrade
+        const elasticityMult = UPGRADE_CONFIG.elasticity.getVal(saveData.upgrades.elasticity);
+        this.vx *= elasticityMult;
+        this.vy *= elasticityMult;
+
+        // Perfect Release bonus if releasing while swinging upward!
+        if (this.vy < -200) {
+          this.vy -= 120;
+          createBurst(this.x, this.y, '#00f2fe', 20);
+          shakeAmount = 6;
+        }
+
+        this.hookedNode = null;
+        audio.playRelease();
+      }
+
+      boost(targetX, targetY) {
+        if (this.boostMeter < 35) return;
+        this.boostMeter -= 35;
+
+        // Vector towards tap position
+        let dx = targetX - this.x;
+        let dy = targetY - (this.y - cameraY);
+        let dist = Math.hypot(dx, dy);
+        if (dist === 0) { dx = 0; dy = -1; dist = 1; }
+
+        const boostSpeed = 650;
+        this.vx = (dx / dist) * boostSpeed;
+        this.vy = (dy / dist) * boostSpeed;
+
+        if (this.hookedNode) this.hookedNode = null;
+
+        audio.playBoost();
+        shakeAmount = 10;
+        createBurst(this.x, this.y, '#ff007f', 24);
+      }
+
+      render(ctx, cameraY) {
+        const skin = SKINS[saveData.activeSkin];
+        const screenY = this.y - cameraY;
+
+        // Render Trail
+        for (let i = 0; i < this.trail.length - 1; i++) {
+          const t1 = this.trail[i];
+          const t2 = this.trail[i + 1];
+          ctx.beginPath();
+          ctx.moveTo(t1.x, t1.y - cameraY);
+          ctx.lineTo(t2.x, t2.y - cameraY);
+          ctx.strokeStyle = skin.color;
+          ctx.lineWidth = (i / this.trail.length) * (this.radius * 1.4);
+          ctx.globalAlpha = Math.max(0, t1.alpha);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1.0;
+
+        // Render Bezier Curved Elastic Rope
+        if (this.hookedNode) {
+          const nx = this.hookedNode.x;
+          const ny = this.hookedNode.y - cameraY;
+
+          const midX = (this.x + nx) / 2;
+          const midY = (screenY + ny) / 2;
+
+          // Normal vector for Bezier curve offset
+          const dx = this.x - nx;
+          const dy = screenY - ny;
+          const normalX = -dy;
+          const normalY = dx;
+          const len = Math.hypot(normalX, normalY) || 1;
+
+          const curveOffset = Math.sin(Date.now() * 0.03) * this.ropeVibration;
+          const controlX = midX + (normalX / len) * curveOffset;
+          const controlY = midY + (normalY / len) * curveOffset;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(this.x, screenY);
+          ctx.quadraticCurveTo(controlX, controlY, nx, ny);
+          ctx.strokeStyle = skin.color;
+          ctx.lineWidth = 4;
+          ctx.shadowColor = skin.glow;
+          ctx.shadowBlur = 12;
+          ctx.stroke();
+
+          // Core inner highlight line
+          ctx.beginPath();
+          ctx.moveTo(this.x, screenY);
+          ctx.quadraticCurveTo(controlX, controlY, nx, ny);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Render Hero Avatar
+        ctx.save();
+        ctx.translate(this.x, screenY);
+
+        // Glow Aura
+        ctx.shadowColor = skin.glow;
+        ctx.shadowBlur = 18;
+
+        // Body
+        ctx.fillStyle = skin.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Inner Core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shield Aura
+        if (this.shields > 0) {
+          ctx.strokeStyle = '#00f2fe';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /* ========================================================================
+       7. NODE & PROCEDURAL WORLD GENERATION
+       ======================================================================== */
+    let highestGeneratedY = 0;
+
+    class Node {
+      constructor(x, y, type = 'static') {
+        this.id = Math.random().toString(36).substr(2, 9);
+        this.x = x;
+        this.y = y;
+        this.baseX = x;
+        this.baseY = y;
+        this.radius = 16;
+        this.type = type; // 'static', 'revolving', 'moving', 'explosive', 'blackhole', 'shrinking'
+
+        // Orbit / Motion properties
+        this.revolveAngle = Math.random() * Math.PI * 2;
+        this.revolveRadius = 45 + Math.random() * 35;
+        this.revolveSpeed = (Math.random() > 0.5 ? 1 : -1) * (1.2 + Math.random() * 1.5);
+
+        this.moveRange = 60 + Math.random() * 80;
+        this.moveSpeed = 1.5 + Math.random() * 1.5;
+        this.moveDir = Math.random() > 0.5 ? 1 : -1;
+
+        // Explosive Node Countdown
+        this.detonateTimer = 1.5; // 1.5s countdown when hooked
+        this.isHooked = false;
+
+        // Shrinking Node
+        this.initialRadius = 18;
+      }
+
+      update(dt, player) {
+        this.isHooked = (player.hookedNode === this);
+
+        if (this.type === 'revolving') {
+          this.revolveAngle += this.revolveSpeed * dt;
+          this.x = this.baseX + Math.cos(this.revolveAngle) * this.revolveRadius;
+          this.y = this.baseY + Math.sin(this.revolveAngle) * this.revolveRadius;
+        } else if (this.type === 'moving') {
+          this.x += this.moveDir * this.moveSpeed * 60 * dt;
+          if (Math.abs(this.x - this.baseX) > this.moveRange) {
+            this.moveDir *= -1;
+          }
+        } else if (this.type === 'explosive' && this.isHooked) {
+          this.detonateTimer -= dt;
+          if (Math.floor(this.detonateTimer * 10) % 3 === 0) {
+            audio.playWarning();
+          }
+          if (this.detonateTimer <= 0) {
+            // Detonate Node!
+            player.detach();
+            player.vy = -400; // Knockback
+            audio.playExplosion();
+            shakeAmount = 14;
+            createBurst(this.x, this.y, '#ff007f', 30);
+            this.radius = 0; // Destroyed
+          }
+        } else if (this.type === 'blackhole') {
+          // Gravitational Pull Well bending flight trajectories!
+          const dx = this.x - player.x;
+          const dy = this.y - player.y;
+          const dist = Math.hypot(dx, dy);
+          const gravityRadius = 220;
+
+          if (dist < gravityRadius && dist > 10) {
+            const pullForce = (1 - dist / gravityRadius) * 450;
+            player.vx += (dx / dist) * pullForce * dt;
+            player.vy += (dy / dist) * pullForce * dt;
+          }
+        } else if (this.type === 'shrinking' && this.isHooked) {
+          this.radius = Math.max(4, this.radius - dt * 9);
+          if (this.radius <= 5) {
+            player.detach();
+          }
+        }
+      }
+
+      render(ctx, cameraY, player) {
+        if (this.radius <= 0) return;
+        const screenY = this.y - cameraY;
+        const hookRange = UPGRADE_CONFIG.hookRange.getVal(saveData.upgrades.hookRange);
+        const distToPlayer = Math.hypot(player.x - this.x, (player.y - cameraY) - screenY);
+        const isTargeted = distToPlayer <= hookRange && !player.hookedNode;
+
+        ctx.save();
+        ctx.translate(this.x, screenY);
+
+        // Node Styling by Type
+        let mainColor = '#00f2fe';
+        let glowColor = '#00f2fe';
+
+        if (this.type === 'revolving') { mainColor = '#ff9f43'; glowColor = '#ff9f43'; }
+        else if (this.type === 'moving') { mainColor = '#39ff14'; glowColor = '#39ff14'; }
+        else if (this.type === 'explosive') { mainColor = '#ff007f'; glowColor = '#ff007f'; }
+        else if (this.type === 'blackhole') { mainColor = '#9d4edd'; glowColor = '#9d4edd'; }
+        else if (this.type === 'shrinking') { mainColor = '#ff0055'; glowColor = '#ff0055'; }
+
+        // Targeted Lock Ring
+        if (isTargeted) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(0, 0, this.radius + 10, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Blackhole Gravity Ring
+        if (this.type === 'blackhole') {
+          ctx.strokeStyle = 'rgba(157, 78, 221, 0.25)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 180, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Outer Glow Node
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = this.isHooked ? 24 : 12;
+
+        ctx.fillStyle = mainColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Inner Core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    /* ========================================================================
+       8. PARTICLES, STARDUST, & HAZARDS
+       ======================================================================== */
+    function createBurst(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 60 + Math.random() * 220;
+        particles.push({
+          x: x,
+          y: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: Math.random() * 3 + 1.5,
+          color: color,
+          alpha: 1.0,
+          life: 0.4 + Math.random() * 0.4
+        });
+      }
+    }
+
+    class StardustGem {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.radius = 7;
+        this.collected = false;
+        this.angle = Math.random() * Math.PI * 2;
+      }
+
+      update(dt, player) {
+        this.angle += dt * 3;
+        // Magnet Pull Upgrade Logic
+        const magnetDist = UPGRADE_CONFIG.magnet.getVal(saveData.upgrades.magnet);
+        const dx = player.x - this.x;
+        const dy = player.y - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < magnetDist) {
+          const pullSpeed = (1 - dist / magnetDist) * 500;
+          this.x += (dx / dist) * pullSpeed * dt;
+          this.y += (dy / dist) * pullSpeed * dt;
+        }
+
+        // Collection collision
+        if (dist < player.radius + this.radius) {
+          this.collected = true;
+          runStardustCollected++;
+          saveData.stardust++;
+          audio.playPickup();
+          createBurst(this.x, this.y, '#ffcc00', 8);
+        }
+      }
+
+      render(ctx, cameraY) {
+        if (this.collected) return;
+        const screenY = this.y - cameraY;
+
+        ctx.save();
+        ctx.translate(this.x, screenY);
+        ctx.rotate(this.angle);
+
+        ctx.shadowColor = '#ffcc00';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#ffcc00';
+
+        // Star / Gem Polygon Shape
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          ctx.lineTo(Math.cos(i * Math.PI / 2) * this.radius, Math.sin(i * Math.PI / 2) * this.radius);
+          ctx.lineTo(Math.cos(i * Math.PI / 2 + Math.PI / 4) * (this.radius * 0.4), Math.sin(i * Math.PI / 2 + Math.PI / 4) * (this.radius * 0.4));
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+    }
+
+    class AsteroidDebris {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random() - 0.5) * 120;
+        this.vy = (Math.random() - 0.5) * 60;
+        this.radius = 14 + Math.random() * 10;
+        this.angle = 0;
+        this.rotSpeed = (Math.random() - 0.5) * 2;
+      }
+
+      update(dt, player) {
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.angle += this.rotSpeed * dt;
+
+        if (this.x < 20 || this.x > width - 20) this.vx *= -1;
+
+        // Player Collision
+        const dist = Math.hypot(player.x - this.x, player.y - this.y);
+        if (dist < player.radius + this.radius) {
+          if (player.shields > 0) {
+            player.shields--;
+            audio.playShieldPop();
+            createBurst(this.x, this.y, '#00f2fe', 16);
+            this.x = -999; // Destroy debris
+          } else {
+            triggerGameOver('Crashing into Asteroid Debris');
+          }
+        }
+      }
+
+      render(ctx, cameraY) {
+        const screenY = this.y - cameraY;
+        ctx.save();
+        ctx.translate(this.x, screenY);
+        ctx.rotate(this.angle);
+
+        ctx.fillStyle = '#4a4e69';
+        ctx.strokeStyle = '#9a8c98';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    /* ========================================================================
+       9. PROCEDURAL WORLD SPANNER
+       ======================================================================== */
+    function generateWorldAhead(targetY) {
+      while (highestGeneratedY > targetY) {
+        highestGeneratedY -= (90 + Math.random() * 40); // Vertical gap between node layers
+
+        const distMeters = Math.floor(-highestGeneratedY / 10);
+        let nodeType = 'static';
+
+        // Biome-based node type distribution
+        if (distMeters > 3500) {
+          const r = Math.random();
+          if (r < 0.25) nodeType = 'shrinking';
+          else if (r < 0.5) nodeType = 'blackhole';
+          else if (r < 0.75) nodeType = 'explosive';
+          else nodeType = 'revolving';
+        } else if (distMeters > 2200) {
+          if (Math.random() < 0.4) nodeType = 'blackhole';
+          else if (Math.random() < 0.7) nodeType = 'revolving';
+        } else if (distMeters > 1200) {
+          if (Math.random() < 0.4) nodeType = 'explosive';
+          else if (Math.random() < 0.7) nodeType = 'moving';
+        } else if (distMeters > 500) {
+          if (Math.random() < 0.45) nodeType = 'revolving';
+          else if (Math.random() < 0.75) nodeType = 'moving';
+        }
+
+        // Spawn 1 or 2 nodes at this Y level
+        const count = Math.random() < 0.3 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const spawnX = 40 + Math.random() * (width - 80);
+          nodes.push(new Node(spawnX, highestGeneratedY, nodeType));
+
+          // Spawn Stardust gems nearby
+          if (Math.random() < 0.6) {
+            stardustGems.push(new StardustGem(spawnX + (Math.random() - 0.5) * 40, highestGeneratedY + (Math.random() - 0.5) * 40));
+          }
+        }
+
+        // Spawn Asteroids in Asteroid Belt (Level 2+)
+        if (distMeters > 500 && Math.random() < 0.3) {
+          hazards.push(new AsteroidDebris(Math.random() * width, highestGeneratedY + 30));
+        }
+      }
+    }
+
+    /* ========================================================================
+       10. GAME LOOP & STATE CONTROLLER
+       ======================================================================== */
+    let lastTime = performance.now();
+
+    function resetGame() {
+      player = new Player();
+      nodes = [];
+      particles = [];
+      stardustGems = [];
+      hazards = [];
+
+      cameraY = player.y - height * 0.65;
+      maxAltitude = player.y;
+      highestGeneratedY = player.y - 100;
+      currentDistance = 0;
+      runStardustCollected = 0;
+      shakeAmount = 0;
+
+      // Create initial starter nodes
+      nodes.push(new Node(width / 2, player.y - 120, 'static'));
+      nodes.push(new Node(width * 0.3, player.y - 280, 'static'));
+      nodes.push(new Node(width * 0.7, player.y - 440, 'static'));
+
+      generateWorldAhead(player.y - height * 2);
+    }
+
+    function getActiveBiome(distance) {
+      return BIOMES.find(b => distance >= b.min && distance <= b.max) || BIOMES[0];
+    }
+
+    function gameLoop(now) {
+      let dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      // Cap delta time to prevent physics glitches on tab switch
+      dt = Math.min(dt, 0.05) * timeScale;
+
+      if (gameState === 'PLAYING') {
+        updateGame(dt);
+      }
+
+      renderGame();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function updateGame(dt) {
+      // Update Player
+      player.update(dt);
+
+      // Track Highest Altitude & Distance
+      if (player.y < maxAltitude) {
+        maxAltitude = player.y;
+      }
+      currentDistance = Math.floor((height * 0.7 - maxAltitude) / 10);
+
+      // Smooth Camera Follow + Continuous Upward Scroll Speed
+      const scrollSpeed = 35 + Math.min(200, currentDistance * 0.05); // Accelerates over distance
+      const targetCamY = Math.min(cameraY - scrollSpeed * dt, player.y - height * 0.6);
+      cameraY += (targetCamY - cameraY) * 0.1;
+
+      // Procedural Generation ahead
+      generateWorldAhead(cameraY - height);
+
+      // Check Fall Death Condition
+      if (player.y - cameraY > height + 60) {
+        triggerGameOver('Fell into the Cosmic Void');
+      }
+
+      // Update Nodes
+      nodes.forEach(node => node.update(dt, player));
+
+      // Update Stardust Gems
+      stardustGems.forEach(gem => gem.update(dt, player));
+      stardustGems = stardustGems.filter(g => !g.collected && g.y < cameraY + height + 200);
+
+      // Update Hazards
+      hazards.forEach(hazard => hazard.update(dt, player));
+      hazards = hazards.filter(h => h.y < cameraY + height + 200);
+
+      // Update Particles
+      particles.forEach(p => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.alpha -= dt / p.life;
+      });
+      particles = particles.filter(p => p.alpha > 0);
+
+      // Decay Screen Shake
+      if (shakeAmount > 0) shakeAmount *= 0.9;
+
+      // Update HUD
+      const biome = getActiveBiome(currentDistance);
+      document.getElementById('hudDistance').innerText = `${currentDistance}m`;
+      document.getElementById('hudBiome').innerText = biome.name;
+      document.getElementById('hudBiome').style.background = biome.badgeGradient;
+      document.getElementById('hudStardust').innerText = saveData.stardust;
+      document.getElementById('boostFill').style.width = `${player.boostMeter}%`;
+
+      if (player.shields > 0) {
+        document.getElementById('hudShieldCard').style.display = 'flex';
+        document.getElementById('hudShields').innerText = player.shields;
+      } else {
+        document.getElementById('hudShieldCard').style.display = 'none';
+      }
+    }
+
+    function renderGame() {
+      const biome = getActiveBiome(currentDistance);
+
+      // Clear Canvas
+      ctx.fillStyle = biome.bg;
+      ctx.fillRect(0, 0, width, height);
+
+      // Screen Shake offset
+      ctx.save();
+      if (shakeAmount > 0.5) {
+        const sx = (Math.random() - 0.5) * shakeAmount;
+        const sy = (Math.random() - 0.5) * shakeAmount;
+        ctx.translate(sx, sy);
+      }
+
+      // Render Parallax Starfield
+      renderStarfield(cameraY, biome);
+
+      if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+        // Render Nodes
+        nodes.forEach(node => node.render(ctx, cameraY, player));
+
+        // Render Stardust Gems
+        stardustGems.forEach(gem => gem.render(ctx, cameraY));
+
+        // Render Hazards
+        hazards.forEach(h => h.render(ctx, cameraY));
+
+        // Render Hero Player
+        player.render(ctx, cameraY);
+
+        // Render Particles
+        particles.forEach(p => {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - cameraY, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function triggerGameOver(reason) {
+      gameState = 'GAMEOVER';
+      audio.playExplosion();
+
+      // Save Best Score
+      if (currentDistance > saveData.bestScore) {
+        saveData.bestScore = currentDistance;
+      }
+      saveGameData();
+
+      document.getElementById('gameOverReason').innerText = reason;
+      document.getElementById('goDistance').innerText = `${currentDistance}m`;
+      document.getElementById('goStardust').innerText = `⭐ ${runStardustCollected}`;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('gameOverScreen').classList.add('active');
+    }
+
+    /* ========================================================================
+       11. TOUCH & ONE-THUMB INPUT ENGINE
+       ======================================================================== */
+    function handlePointerDown(e) {
+      if (gameState !== 'PLAYING') return;
+      audio.resume();
+
+      const touch = e.touches ? e.touches[0] : e;
+      const touchX = touch.clientX;
+      const touchY = touch.clientY;
+
+      const now = performance.now();
+      const timeSinceLastTap = now - lastTapTime;
+      lastTapTime = now;
+
+      // Double-Tap Thruster Boost check (< 280ms)
+      if (timeSinceLastTap < 280) {
+        player.boost(touchX, touchY);
+        return;
+      }
+
+      // Auto-Target Nearest Node within Range
+      const hookRange = UPGRADE_CONFIG.hookRange.getVal(saveData.upgrades.hookRange);
+      let closestNode = null;
+      let minDistance = hookRange;
+
+      nodes.forEach(node => {
+        const screenY = node.y - cameraY;
+        const dist = Math.hypot(touchX - node.x, touchY - screenY);
+        if (dist < minDistance && node.radius > 0) {
+          minDistance = dist;
+          closestNode = node;
+        }
+      });
+
+      if (closestNode) {
+        player.attachTo(closestNode);
+        timeScale = 0.35; // Bullet-Time Slow Mo during aiming!
+      }
+    }
+
+    function handlePointerUp() {
+      if (gameState !== 'PLAYING') return;
+      timeScale = 1.0;
+      if (player && player.hookedNode) {
+        player.detach();
+      }
+    }
+
+    window.addEventListener('touchstart', handlePointerDown, { passive: false });
+    window.addEventListener('touchend', handlePointerUp, { passive: false });
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    /* ========================================================================
+       12. UI SCREENS & SHOP CONTROLLER
+       ======================================================================== */
+    const menuScreen = document.getElementById('menuScreen');
+    const shopScreen = document.getElementById('shopScreen');
+    const pauseScreen = document.getElementById('pauseScreen');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+    const hud = document.getElementById('hud');
+
+    function updateMenuStats() {
+      document.getElementById('menuBestScore').innerText = `${saveData.bestScore}m`;
+      document.getElementById('menuStardust').innerText = `⭐ ${saveData.stardust}`;
+      document.getElementById('shopStardustBal').innerText = `Balance: ⭐ ${saveData.stardust}`;
+    }
+    updateMenuStats();
+
+    // Menu Navigation
+    document.getElementById('btnPlay').onclick = () => {
+      audio.init();
+      menuScreen.classList.remove('active');
+      hud.style.display = 'block';
+      resetGame();
+      gameState = 'PLAYING';
+    };
+
+    document.getElementById('btnShop').onclick = () => {
+      menuScreen.classList.remove('active');
+      shopScreen.classList.add('active');
+      renderShopUI();
+    };
+
+    document.getElementById('btnShopBack').onclick = () => {
+      shopScreen.classList.remove('active');
+      menuScreen.classList.add('active');
+      updateMenuStats();
+    };
+
+    document.getElementById('btnPause').onclick = () => {
+      if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        pauseScreen.classList.add('active');
+      }
+    };
+
+    document.getElementById('btnResume').onclick = () => {
+      pauseScreen.classList.remove('active');
+      gameState = 'PLAYING';
+    };
+
+    document.getElementById('btnRestart').onclick = () => {
+      pauseScreen.classList.remove('active');
+      resetGame();
+      gameState = 'PLAYING';
+    };
+
+    document.getElementById('btnQuit').onclick = () => {
+      pauseScreen.classList.remove('active');
+      hud.style.display = 'none';
+      menuScreen.classList.add('active');
+      updateMenuStats();
+      gameState = 'MENU';
+    };
+
+    document.getElementById('btnRetry').onclick = () => {
+      gameOverScreen.classList.remove('active');
+      hud.style.display = 'block';
+      resetGame();
+      gameState = 'PLAYING';
+    };
+
+    document.getElementById('btnGoShop').onclick = () => {
+      gameOverScreen.classList.remove('active');
+      shopScreen.classList.add('active');
+      renderShopUI();
+    };
+
+    document.getElementById('btnGoMenu').onclick = () => {
+      gameOverScreen.classList.remove('active');
+      menuScreen.classList.add('active');
+      updateMenuStats();
+      gameState = 'MENU';
+    };
+
+    // Render Shop Upgrades & Skins
+    function renderShopUI() {
+      updateMenuStats();
+      const upgradesList = document.getElementById('upgradesList');
+      upgradesList.innerHTML = '';
+
+      Object.keys(UPGRADE_CONFIG).forEach(key => {
+        const conf = UPGRADE_CONFIG[key];
+        const lvl = saveData.upgrades[key] || 0;
+        const isMax = lvl >= conf.max;
+        const cost = isMax ? 'MAX' : conf.costs[lvl];
+
+        const card = document.createElement('div');
+        card.className = 'shop-card';
+
+        let dotsHtml = '';
+        for (let i = 0; i < conf.max; i++) {
+          dotsHtml += `<div class="level-dot ${i < lvl ? 'active' : ''}"></div>`;
+        }
+
+        card.innerHTML = `
+          <div class="shop-info">
+            <div class="shop-name">${conf.name}</div>
+            <div class="shop-desc">${conf.desc}</div>
+            <div class="shop-level">${dotsHtml}</div>
+          </div>
+          <button class="shop-buy-btn" ${isMax || saveData.stardust < cost ? 'disabled' : ''}>
+            ${isMax ? 'MAXED' : `⭐ ${cost}`}
+          </button>
+        `;
+
+        const buyBtn = card.querySelector('.shop-buy-btn');
+        buyBtn.onclick = () => {
+          if (!isMax && saveData.stardust >= cost) {
+            saveData.stardust -= cost;
+            saveData.upgrades[key]++;
+            saveGameData();
+            audio.playPickup();
+            renderShopUI();
+          }
+        };
+
+        upgradesList.appendChild(card);
+      });
+
+      // Render Skins
+      const skinsList = document.getElementById('skinsList');
+      skinsList.innerHTML = '';
+
+      Object.keys(SKINS).forEach(key => {
+        const skin = SKINS[key];
+        const isUnlocked = saveData.unlockedSkins.includes(key);
+        const isActive = saveData.activeSkin === key;
+
+        const skinEl = document.createElement('div');
+        skinEl.className = `skin-item ${isActive ? 'active' : ''}`;
+        skinEl.innerHTML = `
+          <div class="skin-preview" style="background: ${skin.color}; box-shadow: 0 0 10px ${skin.glow};"></div>
+          <div style="font-size: 11px; font-weight: 800;">${skin.name}</div>
+          <div style="font-size: 10px; opacity: 0.7;">
+            ${isActive ? 'EQUIPPED' : isUnlocked ? 'UNLOCKED' : `⭐ ${skin.price}`}
+          </div>
+        `;
+
+        skinEl.onclick = () => {
+          if (isUnlocked) {
+            saveData.activeSkin = key;
+            saveGameData();
+            renderShopUI();
+          } else if (saveData.stardust >= skin.price) {
+            saveData.stardust -= skin.price;
+            saveData.unlockedSkins.push(key);
+            saveData.activeSkin = key;
+            saveGameData();
+            audio.playPickup();
+            renderShopUI();
+          }
+        };
+
+        skinsList.appendChild(skinEl);
+      });
+    }
+
+    // Start Game Loop
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
